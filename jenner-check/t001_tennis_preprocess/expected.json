@@ -1,0 +1,21 @@
+{
+  "_captured_at": "2026-11-29T10:46:17.900836Z",
+  "_captured_run_id": "r_0f0f39fbb9634f269dd2a35e39875345",
+  "status": "ok",
+  "exit_code": 1,
+  "log_contains": [
+    "NOTE: The data set WORK.TENNIS has 42 observations and 25 variables.",
+    "NOTE: The data set WORK.TENNIS_TRANS has 84 observations and 19 variables.",
+    "44 records created in tennis_final1.csv from WORK.TENNIS_TRANS."
+  ],
+  "log_does_not_contain": [
+    "ERROR:",
+    "[JENNER-ERROR"
+  ],
+  "diagnostics": {
+    "parse_warnings": [],
+    "runtime_warnings": [
+      "Multiple lengths were specified for the BY variable player by input data sets. This may cause unexpected results."
+    ]
+  }
+}

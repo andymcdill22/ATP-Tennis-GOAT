@@ -1,0 +1,247 @@
+1          /* cap input rows for the captured run */
+2          options obs=100;
+NOTE: Option OBS changed to 100.
+3
+4          /* sample rows from this repo's Data/*.csv, written to the work area so the script's proc import reads them */
+5          filename tg temp;
+NOTE: Fileref TG assigned to temp file.
+6          data _null_;
+7            file tg;
+8            infile datalines truncover;
+9            input;
+10           put _infile_;
+11         datalines;
+55         ;
+56         run;
+NOTE: DATA _null_
+
+NOTE: Writing to fileref tg (/tmp/work/r_0f0f39fbb9634f269dd2a35e39875345/work/2e3b09ad-6523-4b07-89e2-d7b6f368a56a/jenner_temp_TG_cbcd4149516040ea90bc6dfb857dc5c2.tmp)
+NOTE: Processing inline DATALINES (43 lines)
+
+NOTE: DATA elapsed:
+  wall  0.00 seconds
+  cpu   0.00 seconds
+57
+58         filename atp temp;
+NOTE: Fileref ATP assigned to temp file.
+59         data _null_;
+60           file atp;
+61           infile datalines truncover;
+62           input;
+63           put _infile_;
+64         datalines;
+111        ;
+112        run;
+NOTE: DATA _null_
+
+NOTE: Writing to fileref atp (/tmp/work/r_0f0f39fbb9634f269dd2a35e39875345/work/2e3b09ad-6523-4b07-89e2-d7b6f368a56a/jenner_temp_ATP_b86313a8fe834aff8fe220b7f2b1e64c.tmp)
+NOTE: Processing inline DATALINES (46 lines)
+
+NOTE: DATA elapsed:
+  wall  0.00 seconds
+  cpu   0.00 seconds
+113
+114
+115        /*ATP Tennis data preprocessing*/
+116        options symbolgen mlogic mprint;
+117
+118        **Import filtered, minorly pre processed raw data to continue preprocessing;
+119        proc import out=tennis datafile=tg dbms=csv replace; guessingrows=3000;
+120
+121
+122        data tennis;
+NOTE: PROC IMPORT datafile=tg out=WORK.TENNIS
+
+42 rows created in WORK.TENNIS from tg.
+NOTE: WORK.TENNIS data set was successfully created.
+123        	set tennis;
+124        	**Assign tournament weight based on series;
+125        	if series in ('International', 'ATP250') then tourney_weight=250;
+126        	else if series in ('International Gold', 'ATP500') then tourney_weight=500;
+127        	else if series in ('Masters', 'Masters 1000') then tourney_weight=1000;
+128        	else if series in ('Grand Slam', 'Masters Cup') then tourney_weight=1500;
+129
+130        	if winner=player_1 then loser=player_2;
+131        	else if winner=player_2 then loser=player_1;
+132
+133        	**Calculate games won over games lost;
+134        	set1=scan(score,1,' ');
+135        	set2=scan(score,2,' ');
+136        	set3=scan(score,3,' ');
+137        	set4=scan(score,4,' ');
+138        	set5=scan(score,5,' ');
+139
+140        	if set3=' ' then set3='0-0';
+141        	if set4=' ' then set4='0-0';
+142        	if set5=' ' then set5='0-0';
+143
+144        	gameswon_1=input(scan(set1,1,'-'), best.) + input(scan(set2,1,'-'), best.) + input(scan(set3,1,'-'), best.) + input(scan(set4,1,'-'), best.) + input(scan(set5,1,'-'), best.);
+145        	gameslost_1=input(scan(set1,-1,'-'), best.) + input(scan(set2,-1,'-'), best.) + input(scan(set3,-1,'-'), best.) + input(scan(set4,-1,'-'), best.) + input(scan(set5,-1,'-'), best.);
+146        	gameswon_2=input(scan(set1,-1,'-'), best.) + input(scan(set2,-1,'-'), best.) + input(scan(set3,-1,'-'), best.) + input(scan(set4,-1,'-'), best.) + input(scan(set5,-1,'-'), best.);
+147        	gameslost_2=input(scan(set1,1,'-'), best.) + input(scan(set2,1,'-'), best.) + input(scan(set3,1,'-'), best.) + input(scan(set4,1,'-'), best.) + input(scan(set5,1,'-'), best.);
+148
+149        	game_ratio_1=round(gameswon_1/gameslost_1,0.001);
+150        	game_ratio_2=round(gameswon_2/gameslost_2,0.001);
+151
+152        	if game_ratio_1=. then game_ratio_1=gameswon_1;
+153        	if game_ratio_2=. then game_ratio_2=gameswon_2;
+154
+155        	drop set1 set2 set3 set4 set5;
+156        run;
+NOTE: DATA WORK.TENNIS
+
+NOTE: Division by zero detected at line 149 column 31.
+Tournament=Australian Open Date=2011-01-18 Series=Grand Slam Court=Outdoor Surface=Hard Round=1st Round Best_of=5
+Player_1=Nadal R. Player_2=Daniel M. Winner=Nadal R. Rank_1=1 Rank_2=93 Pts_1=12390 Pts_2=564 Odd_1=1.002 Odd_2=34
+Score=6-0 5-0 tourney_weight=1500 loser=Daniel M. set1=6-0 set2=5-0 set3=0-0 set4=0-0 set5=0-0 gameswon_1=11
+gameslost_1=0 gameswon_2=0 gameslost_2=11 game_ratio_1=11 game_ratio_2=0 _ERROR_=1 _N_=11
+NOTE: Mathematical operations could not be performed at the following
+      places. The results of the operations have been set to missing
+      values.
+      Each place is given by: (Number of times) at (Line):(Column).
+      1 at 149:31
+
+NOTE: There were 42 observations read from the data set WORK.TENNIS.
+NOTE: The data set WORK.TENNIS has 42 observations and 25 variables.
+NOTE: DATA elapsed:
+  wall  0.00 seconds
+  cpu   0.00 seconds
+157
+158        proc sort data=tennis;
+159        	by date round court surface series tournament tourney_weight winner loser game_ratio_1 game_ratio_2 rank_1 rank_2 pts_1 pts_2 odd_1 odd_2;
+160        run;
+NOTE: PROC SORT data=WORK.TENNIS
+
+NOTE: There were 42 observations read from the data set WORK.TENNIS.
+NOTE: The data set WORK.TENNIS has 42 observations and 25 variables.
+NOTE: PROC SORT statement used.
+161
+162        **Transpose data;
+163        proc transpose data=tennis out=tennis_trans;
+164        	by date round court surface series tournament tourney_weight winner loser game_ratio_1 game_ratio_2 rank_1 rank_2 pts_1 pts_2 odd_1 odd_2;
+165        	var player_1 player_2;
+166        run;
+NOTE: PROC TRANSPOSE data=WORK.TENNIS
+
+NOTE: The data set WORK.TENNIS_TRANS has 84 observations and 19 variables.
+167
+168        data tennis_trans;
+169        	set tennis_trans (rename=(_NAME_=player_num col1=player));
+170        	**One variable for each demographic;
+171        	if player in ('Federer R.','Nadal R.','Djokovic N.');
+172        	if player_num='Player_1' then do;
+173        		game_ratio=game_ratio_1; rank=rank_1; points=pts_1; odds=odd_1;
+174        	end;
+175        	else if player_num='Player_2' then do;
+176        		game_ratio=game_ratio_2; rank=rank_2; points=pts_2; odds=odd_2;
+177        	end;
+178
+179        	**Retrieve year and week number from date of match;
+180        	year = year(date);
+181        	week = week(date, 'w');
+182        run;
+NOTE: DATA WORK.TENNIS_TRANS
+
+
+NOTE: There were 84 observations read from the data set WORK.TENNIS_TRANS.
+NOTE: The data set WORK.TENNIS_TRANS has 44 observations and 25 variables.
+NOTE: DATA elapsed:
+  wall  0.00 seconds
+  cpu   0.00 seconds
+183
+184        **Fix two date errors;
+185        **1. China Open 2013 has dates as 2012;
+186        proc sort data=tennis_trans;
+187        	by year tournament player round;
+188        run;
+NOTE: PROC SORT data=WORK.TENNIS_TRANS
+
+NOTE: There were 44 observations read from the data set WORK.TENNIS_TRANS.
+NOTE: The data set WORK.TENNIS_TRANS has 44 observations and 25 variables.
+NOTE: PROC SORT statement used.
+189
+190        proc freq data=tennis_trans;
+191        	tables year*tournament*player*round/out=tourneycount noprint;
+192        run;
+NOTE: PROC FREQ
+NOTE: Output dataset WORK.TOURNEYCOUNT has 44 observations and 6 variables.
+NOTE: PROC FREQ statement used.
+193
+194        data tourneycount;
+195        	set tourneycount;
+196        	if count gt 1 and round ne 'Round Robin';
+197        run;
+NOTE: DATA WORK.TOURNEYCOUNT
+
+
+NOTE: There were 44 observations read from the data set WORK.TOURNEYCOUNT.
+NOTE: The data set WORK.TOURNEYCOUNT has 0 observations and 6 variables.
+NOTE: DATA elapsed:
+  wall  0.00 seconds
+  cpu   0.00 seconds
+198
+199        proc sort data=tourneycount;
+200        	by year tournament player round;
+201        run;
+NOTE: PROC SORT data=WORK.TOURNEYCOUNT
+
+NOTE: Input data set is empty.
+NOTE: The data set WORK.TOURNEYCOUNT has 0 observations and 6 variables.
+NOTE: PROC SORT statement used.
+202
+203        data tennis_trans;
+204        	merge tennis_trans tourneycount;
+205        	by year tournament player round;
+206        run;
+NOTE: DATA WORK.TENNIS_TRANS
+
+WARNING: Multiple lengths were specified for the BY variable player by input data sets. This may cause unexpected results.
+
+NOTE: There were 44 observations read from the data set WORK.TENNIS_TRANS.
+NOTE: There were 0 observations read from the data set WORK.TOURNEYCOUNT.
+NOTE: The data set WORK.TENNIS_TRANS has 44 observations and 27 variables.
+NOTE: DATA elapsed:
+  wall  0.00 seconds
+  cpu   0.00 seconds
+207
+208        data tennis_trans;
+209        	set tennis_trans;
+210        	if count ne . and points=11120 then do;
+211        		corr_date=mdy(month(date), day(date), 2013);
+212        	end;
+213        	else do;
+214        		corr_date=mdy(month(date), day(date), year(date));
+215        	end;
+216        	**Sony Ericsson final is wrong month in 2017;
+217        	if player in ('Nadal R.','Federer R.') and year=2017 and tournament='Sony Ericsson Open' and month(date) lt 3 then do;
+218        		corr_date=mdy(04, day(date), year(date));
+219        	end;
+220        	format corr_date mmddyy10.;
+221        	year = year(corr_date);
+222        	week = week(corr_date, 'v');
+223        	drop count percent;
+224        run;
+NOTE: DATA WORK.TENNIS_TRANS
+
+
+NOTE: There were 44 observations read from the data set WORK.TENNIS_TRANS.
+NOTE: The data set WORK.TENNIS_TRANS has 44 observations and 26 variables.
+NOTE: DATA elapsed:
+  wall  0.00 seconds
+  cpu   0.00 seconds
+225
+226        proc sort data=tennis_trans;
+227        	by year week;
+228        run;
+NOTE: PROC SORT data=WORK.TENNIS_TRANS
+
+NOTE: There were 44 observations read from the data set WORK.TENNIS_TRANS.
+NOTE: The data set WORK.TENNIS_TRANS has 44 observations and 26 variables.
+NOTE: PROC SORT statement used.
+229
+230        **Export preprocessed raw data for first set of visuals;
+231        proc export data=tennis_trans outfile="tennis_final1.csv" dbms=csv replace; run;
+NOTE: PROC EXPORT data=WORK.TENNIS_TRANS outfile=tennis_final1.csv
+
+44 records created in tennis_final1.csv from WORK.TENNIS_TRANS.
+NOTE: "tennis_final1.csv" file was successfully created.

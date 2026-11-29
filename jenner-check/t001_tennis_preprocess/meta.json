@@ -1,0 +1,7 @@
+{
+  "bundle": "t001_tennis_preprocess",
+  "source_file": "Programs/Tennis_Preprocess.sas",
+  "source_blob_sha": "4b8fcdbc9e7f2613a4cf4870fbac000b9deec333",
+  "source_commit": "f79a7accf78a4c3b6267a918e63696a3154b4001",
+  "notes": "First half of Tennis_Preprocess.sas (through the tennis_final1.csv export), unmodified except the two data paths now point at filerefs; autoexec writes a 42-row sample of Data/tennis_goats.csv to the work area."
+}
